@@ -44,7 +44,7 @@ const server = createServer(async (req, res) => {
     const info = await stat(path);
     if (!info.isFile()) throw new Error('not a file');
     const body = await readFile(path);
-    res.writeHead(200, {'content-type':mime[extname(path)] || 'application/octet-stream', 'cache-control': extname(path)==='.html' ? 'no-cache' : 'public, max-age=3600'}).end(body);
+    const ext = extname(path);\n    const cache = (ext === '.html' || ext === '.js') ? 'no-store' : 'public, max-age=3600';\n    res.writeHead(200, {'content-type':mime[ext] || 'application/octet-stream', 'cache-control':cache}).end(body);
   } catch { res.writeHead(404, {'content-type':'text/plain; charset=utf-8'}).end('not found'); }
 });
 const wss = new WebSocketServer({ noServer:true, maxPayload:16*1024 });
