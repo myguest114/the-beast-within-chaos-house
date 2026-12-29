@@ -12,7 +12,7 @@ const roomPattern = /^[A-Za-z0-9_-]{1,64}$/;
 const mime = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.webp':'image/webp', '.png':'image/png', '.svg':'image/svg+xml', '.ico':'image/x-icon' };
 
 function getRoom(name) {
-  if (!rooms.has(name)) rooms.set(name, { status:'waiting', seats:[], state:null, result:null, sockets:new Map(), name, visibility:'private' });
+  if (!rooms.has(name)) rooms.set(name, { status:'waiting', seats:[], state:null, result:null, sockets:new Map(), disconnectTimers:new Map(), name, visibility:'private' });
   return rooms.get(name);
 }
 function snapshot(room, playerId) {
@@ -69,8 +69,11 @@ wss.on('connection', (ws, roomName) => {
     if (msg.type === 'join') {
       if ((typeof msg.playerId !== 'string' && typeof msg.playerId !== 'number') || !String(msg.playerId)) { error(ws, 'playerId required'); return; }
       playerId = String(msg.playerId).slice(0,64);
+      const pending = room.disconnectTimers.get(playerId);
+      if (pending) { clearTimeout(pending); room.disconnectTimers.delete(playerId); }
+      if (!room.seats.includes(playerId) && room.seats.length >= logic.meta.maxPlayers) { error(ws, 'room full'); return; }
       room.sockets.set(ws, playerId);
-      if (!room.seats.includes(playerId) && room.seats.length < logic.meta.maxPlayers) room.seats.push(playerId);
+      if (!room.seats.includes(playerId)) room.seats.push(playerId);
       if (room.status === 'waiting' && room.seats.length >= logic.meta.minPlayers) { room.state = logic.setup(room.seats); room.status = 'playing'; }
       broadcast(room); return;
     }
@@ -90,7 +93,26 @@ wss.on('connection', (ws, roomName) => {
     if (end.over) { room.status = 'over'; room.result = end; }
     broadcast(room);
   });
-  ws.on('close', () => { room.sockets.delete(ws); broadcast(room); });
+  ws.on('close', () => {
+    room.sockets.delete(ws);
+    if (playerId && ![...room.sockets.values()].includes(playerId)) {
+      const previous = room.disconnectTimers.get(playerId);
+      if (previous) clearTimeout(previous);
+      const timer = setTimeout(() => {
+        room.disconnectTimers.delete(playerId);
+        if ([...room.sockets.values()].includes(playerId)) return;
+        room.seats = room.seats.filter(id => id !== playerId);
+        if (room.seats.length < logic.meta.minPlayers) {
+          room.status = 'waiting';
+          room.state = null;
+          room.result = null;
+        }
+        broadcast(room);
+      }, 15000);
+      room.disconnectTimers.set(playerId, timer);
+    }
+    broadcast(room);
+  });
   ws.on('error', () => {});
 });
 server.listen(port, '0.0.0.0', () => console.log(`Chaos House standalone server listening on ${port}`));
