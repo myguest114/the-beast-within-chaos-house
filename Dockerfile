@@ -8,6 +8,9 @@ RUN cp -R /tmp/source/app/standalone /app/standalone \
  && mkdir -p /app/standalone/src \
  && cp /tmp/source/app/src/logic.js /app/standalone/src/logic.js \
  && cp -R /tmp/source/app/public /app/public
+COPY app/public/index.html /app/public/index.html
+COPY app/public/client.js /app/public/client.js
+COPY app/standalone/server.mjs /app/standalone/server.mjs
 WORKDIR /app/standalone
 RUN npm install --omit=dev
 ENV NODE_ENV=production
