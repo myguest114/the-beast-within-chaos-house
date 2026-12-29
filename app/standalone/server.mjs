@@ -74,6 +74,7 @@ wss.on('connection', (ws, roomName) => {
       if (room.status === 'waiting' && room.seats.length >= logic.meta.minPlayers) { room.state = logic.setup(room.seats); room.status = 'playing'; }
       broadcast(room); return;
     }
+    if (msg.type === 'world') { if (!playerId || !room.seats.includes(playerId)) { error(ws, 'join first'); return; } const state = msg.state && typeof msg.state === 'object' ? msg.state : {}; for (const [peer, peerId] of room.sockets) { if (peer !== ws && peer.readyState === peer.OPEN) send(peer, {type:'world', playerId, state}); } return; }
     if (msg.type === 'ping') { send(ws,{type:'pong'}); return; }
     if (!playerId || !room.seats.includes(playerId)) { error(ws, 'join first'); return; }
     if (msg.type === 'reset') {
