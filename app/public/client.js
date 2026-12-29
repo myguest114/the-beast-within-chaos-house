@@ -1,7 +1,8 @@
 let room = new URLSearchParams(location.search).get("room") || "";
 let entered = false;
 let socket = null;
-function playerId(){const key="hf:game:playerId";let id=localStorage.getItem(key);if(!id){id=Math.random().toString(36).slice(2,10);localStorage.setItem(key,id)}return id}
+const clientPlayerId=(globalThis.crypto?.randomUUID?.()||(`${Date.now().toString(36)}-${Math.random().toString(36).slice(2,12)}`));
+function playerId(){return clientPlayerId}
 let retry=0,last=null;const $=s=>document.querySelector(s);
 function connect(){if(!room)return;const proto=location.protocol==="https:"?"wss:":"ws:";socket=new WebSocket(`${proto}//${location.host}/ws/${encodeURIComponent(room)}`);socket.addEventListener("open",()=>{retry=0;socket.send(JSON.stringify({type:"join",playerId:playerId()}))});socket.addEventListener("message",e=>{if(e.data==="__pong")return;let m;try{m=JSON.parse(e.data)}catch{return}if(m.type==="state")render(m);else if(m.type==="error")toast(m.error)});socket.addEventListener("close",()=>{retry=Math.min(retry+1,6);setTimeout(connect,Math.min(30000,500*2**(retry-1)))})}
 function send(action){if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:"action",action}))}
